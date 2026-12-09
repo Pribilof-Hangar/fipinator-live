@@ -22,7 +22,9 @@ $SpadRepo = "https://github.com/Pribilof-Hangar/fipinator-spad-gauges"   # creat
 # ---- Groups flown with on real FIPs (the rest: made for fun, not tested). ----
 $TestedGroups = @("DC-6")
 # ---- Groups the owner has flown some of (in FIPinator Live; the SPAD versions come from the same files). ----
-$PartlyTested = @("Triple jet (Boeing 727)", "Dual turboprop")
+$PartlyTested = @("Dual turboprop")
+# Add-on planes that don't use all of the sim's standard values (2026-11-14: the FSS 727).
+$NeedsTesting = @("Triple jet (Boeing 727)")
 # ---- Gauges in a tested group that were added later and haven't been flown with yet. ----
 $Untested = @()   # the 8 later DC-6 extras were flown with on 2026-11-12 and looked good
 # ---- The front-page collage: tested DC-6 gauges, in this order. ----
@@ -106,6 +108,7 @@ foreach ($g in $groups) {
     $name = $g.Name
     $tested = $TestedGroups -contains $name
     $partly = $PartlyTested -contains $name
+    $needs = $NeedsTesting -contains $name
     $collage = Join-Path $previews "$name.png"
     New-Collage @($g.Group | Select-Object -First 8 | ForEach-Object { $_.Png }) $collage
     $sb = New-Object System.Text.StringBuilder
@@ -115,6 +118,8 @@ foreach ($g in $groups) {
         [void]$sb.AppendLine("**Flown with on real FIPs** (SPAD.neXt, MSFS 2024, the PMDG DC-6). These are the gauges this project was made for.")
         $later = @($g.Group | Where-Object { $Untested -contains $_.Name } | ForEach-Object { $_.Name })
         if ($later.Count -gt 0) { [void]$sb.AppendLine("A few were added later and **haven't been flown with yet**: $($later -join ', '). Marked *(not tested)* below.") }
+    } elseif ($needs) {
+        [void]$sb.AppendLine("**Needs more testing.** The 727 is an add-on plane (the FSS 727), not one of Asobo's, and it doesn't use all of the sim's standard values, so some of these gauges may not follow its cockpit. Some were flown with in FIPinator Live (the SPAD.neXt versions are made from the same files), not all of them, and not yet on a FIP in SPAD.neXt. Testers welcome: if something's off, fix it in your fork and share it.")
     } elseif ($partly) {
         [void]$sb.AppendLine("**Partly flown with**: some of these were flown with in FIPinator Live (the SPAD.neXt versions are made from the same files), not all of them. Testers welcome: if something's off, fix it in your fork and share it.")
     } else {
@@ -140,7 +145,7 @@ foreach ($g in $groups) {
 # 5. The front page.
 $count = $list.Count
 $groupLines = ($groups | ForEach-Object {
-    $t = if ($TestedGroups -contains $_.Name) { " (flown with on real FIPs)" } elseif ($PartlyTested -contains $_.Name) { " (partly flown with)" } else { "" }
+    $t = if ($TestedGroups -contains $_.Name) { " (flown with on real FIPs)" } elseif ($NeedsTesting -contains $_.Name) { " (needs more testing: add-on plane)" } elseif ($PartlyTested -contains $_.Name) { " (partly flown with)" } else { "" }
     "- [**$($_.Name)**](gauges/$(Url $_.Name)/README.md): $($_.Count) gauges$t"
 }) -join "`n"
 $readme = @"
@@ -152,6 +157,18 @@ $readme = @"
 $count gauges for Logitech/Saitek Flight Instrument Panels in SPAD.neXt, with knobs set up and ready to use.
 No cost, no account, no catch. Licence: AGPL-3.0: use it, change it, share it. If you share a changed version,
 share its source too, so it stays free for everyone.
+
+**[Download All gauges.zip](downloads/All%20gauges.zip)** (about 13 MB, every set; for SPAD.neXt and MSFS 2024).
+No installer: unzip it and add the folder in SPAD.neXt (see [How to use them](#how-to-use-them)).
+
+These gauges only need SPAD.neXt. FIPinator Live and FIPinator 3000 are separate, optional free apps from the same
+project: you don't need them here.
+
+| | |
+|---|---|
+| **[FIPinator Live](https://github.com/Pribilof-Hangar/fipinator-live)** (optional) | A free app that runs FIPs from the sim on its own, instead of SPAD.neXt. Not needed for these gauges. |
+| **[FIPinator 3000](https://github.com/Pribilof-Hangar/fipinator-3000)** (optional) | Live's accessory for changing panels and gauges. Not needed for SPAD.neXt. |
+| **[FIPinator gauges for SPAD.neXt](https://github.com/Pribilof-Hangar/fipinator-spad-gauges)** (you are here) | The gauges for SPAD.neXt: all you need if you use SPAD.neXt. |
 
 ## What's a FIP?
 
@@ -170,7 +187,9 @@ official interface (SimConnect).
 ## The story
 
 I made FIPinator for my own PMDG DC-6 in MSFS 2024, and that's mostly what I fly. The DC-6 gauges are the ones
-I really know work. I've also flown some with the Boeing 727 and the Saab 340B and fixed what I found. The rest
+I really know work. I've also flown some with the Saab 340B and fixed what I found. The Boeing 727 gauges **need
+more testing**: the 727 is an add-on plane (the FSS 727), and it doesn't use all of the sim's standard values the way
+Asobo's planes do, so some gauges may not follow its cockpit. The rest
 (classic singles and twins, Cessna 404 Titan, Caravan, 737 MAX, radios, autopilot and more) I made for fun.
 **Not every gauge has been tested**: most work, some may need work, and the basic layout of every gauge is already
 there, so fixing one is usually a small job. If you know your way around SPAD.neXt gauges, or have an AI helper
@@ -201,6 +220,8 @@ soon. The Asobo 737 MAX gauges (Dual jet groups) do work with that plane.
   whole numbers aren't affected. Not fixed yet; FIPinator Live shows them right.
 - On the HSIs, whether SPAD.neXt slides the course bar the right way (left/right) hasn't been checked on a FIP yet.
   The ILS/course gauges and FIPinator Live are checked.
+- The Boeing 727 gauges need more testing. The 727 is an add-on (FSS), not an Asobo plane, and doesn't use all of
+  the sim's standard values, so a gauge may not match its cockpit.
 
 ## Testers wanted
 
@@ -233,6 +254,21 @@ No installer: just a zip.
 4. Pick a gauge: they're listed under "FIPinator: ...". Page up/down flips between the gauges on a FIP.
 
 To update: download again and replace the folder.
+
+## SPAD.neXt settings that may help
+
+In SPAD.neXt: **Settings > Devices > Saitek/Logitech devices > FIP Configuration**. I haven't tried these with
+these gauges, and SPAD.neXt's docs don't explain them, so this is going by their names. If you try one, say in an
+issue what happened.
+
+- **Boost FIP rendering (more CPU use!)**: may make fast needles smoother (the altimeter in a climb, say), at
+  the cost of more CPU. Try it if a gauge looks jerky.
+- **Use default paging buttons**: SPAD.neXt seems to keep the page up/down buttons for flipping between gauges
+  while this is on. Worth trying off if a gauge's own buttons don't seem to do anything.
+- **Virtual power support**: probably blanks the FIPs while the plane has no electrical power.
+
+If you fly something you care about with SPAD.neXt (your own profiles and panels), note these settings before you
+change them, so you can put them back.
 
 ## Works with
 

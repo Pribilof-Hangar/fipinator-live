@@ -27,6 +27,9 @@ const string Usage = """
       fipinator-fip nudge L:NAME AMOUNT
           Adds AMOUNT to a plane's own value once, like a FIP knob set to change it would, and prints the value
           before and after. No FIP needed.
+      fipinator-fip send EVENT COUNT ["SIM VALUE" [UNIT]]
+          Sends a sim event COUNT times, like a FIP knob set to it, and prints a sim value (default NAV OBS:1)
+          before and after. No FIP needed.
       fipinator-fip watch <gauge.json> [--seconds S] [--every MS]
           Prints the gauge's live values from MSFS 2024. No FIP needed; SPAD.neXt can stay open.
       fipinator-fip live <gauge.json> --fip SERIAL [--seconds S]
@@ -61,6 +64,7 @@ try
         "identify" => Identify(args[1..]),
         "watch" when args.Length >= 2 => Watch(args[1], args[2..]),
         "nudge" when args.Length >= 3 => Nudge(args[1], args[2]),
+        "send" when args.Length >= 3 => Send(args[1], args[2], args.Length >= 4 ? args[3] : "NAV OBS:1", args.Length >= 5 ? args[4] : "degrees"),
         "bench" when args.Length >= 2 => Bench(args[1..]),
         "assign" when args.Length >= 3 => Assign(args[1], args[2], args[3..]),
         "panel" => Panel(args[1..]),
@@ -217,6 +221,24 @@ static int Nudge(string name, string amountText)
     for (var c = 0; c < clicks; c++) { sim.AddToValue(name, clicks > 1 ? Math.Sign(amount) : amount); Thread.Sleep(60); }
     Thread.Sleep(1500);
     Console.WriteLine($"{name} after:  {sim.GetValues()[0]?.ToString(CultureInfo.InvariantCulture) ?? "(none)"}");
+    return 0;
+}
+
+/// <summary>Sends a sim event COUNT times (like a FIP knob set to that event) and prints a sim value before and after.</summary>
+static int Send(string eventName, string countText, string watch, string unit)
+{
+    if (!int.TryParse(countText, out var count) || count is < 1 or > 100)
+        return Fail("Use: fipinator-fip send EVENT COUNT [\"SIM VALUE\" [UNIT]] (for example send VOR1_OBI_INC 5 \"NAV OBS:1\" degrees)");
+    using var sim = new SimConnection([new SimVariable(watch, unit)]);
+    sim.Warning += message => Console.WriteLine($"[sim] Warning: {message}");
+    sim.Start();
+    var clock = Stopwatch.StartNew();
+    while (sim.GetValues()[0] is null && clock.Elapsed < TimeSpan.FromSeconds(15)) Thread.Sleep(100);
+    if (sim.GetValues()[0] is not { } before) return Fail($"No value for {watch} from the sim (is it running?).");
+    Console.WriteLine($"{watch} before: {before.ToString(CultureInfo.InvariantCulture)}");
+    for (var c = 0; c < count; c++) { sim.SendEvent(eventName); Thread.Sleep(60); }
+    Thread.Sleep(1500);
+    Console.WriteLine($"{watch} after {count} x {eventName}: {sim.GetValues()[0]?.ToString(CultureInfo.InvariantCulture) ?? "(none)"}");
     return 0;
 }
 

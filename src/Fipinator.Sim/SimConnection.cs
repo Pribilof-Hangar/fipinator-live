@@ -233,8 +233,36 @@ public sealed unsafe class SimConnection : IDisposable
         }
     }
 
+    /// <summary>
+    /// MSFS 2024's program name (FlightSimulator2024.exe, checked on the owner's PC 2026-12-08). While it isn't
+    /// running there's no point calling SimConnect_Open, and each failed call leaks about 4 Windows handles inside
+    /// SimConnect.dll itself (measured 2026-12-08: +200 handles per 50 failed calls), so FIPinator only tries once
+    /// the sim is running.
+    /// </summary>
+    private const string SimProcessName = "FlightSimulator2024";
+
+    /// <summary>True if MSFS 2024 is running; true as well if Windows can't tell, so a connection is still tried.</summary>
+    private static bool IsSimRunning()
+    {
+        try
+        {
+            var found = System.Diagnostics.Process.GetProcessesByName(SimProcessName);
+            foreach (var process in found) process.Dispose();
+            return found.Length > 0;
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            return true;
+        }
+    }
+
     private void RunOneConnection()
     {
+        if (!IsSimRunning())
+        {
+            SetStatus(SimState.Waiting, "Waiting for MSFS 2024. Start the sim; FIPinator connects by itself.");
+            return;
+        }
         using var dataReady = new AutoResetEvent(false);
         nint handle;
         int hr;

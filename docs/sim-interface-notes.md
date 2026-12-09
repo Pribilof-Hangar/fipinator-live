@@ -25,6 +25,8 @@ weren't opened. SPAD's picture cache (conf\cache\Gauges) holds only pictures.
 | The old FS gauge way: `<Mouse>` > `<Area>` > two `<Area>`s, each with `<Cursor Type="DownArrow"/>` or `UpArrow` and `<Click Event="..." Repeat="Yes"/>`. The schema allows only those two cursor types, so it describes a two-way control (a knob turn) | SPAD schema |
 | The bundled altimeter, heading, ADF, VOR and HSI gauges set their knobs that way, with plain sim event names (`KOHLSMAN_DEC`/`_INC`, `HEADING_BUG_DEC`/`_INC`, `VOR1_OBI_...`, `ADF_CARD_...`). DownArrow = the DEC event in most of them. Some use one `<Mouse>` per knob, the HSI uses one `<Mouse>` with two outer `<Area>`s | Bundled Saitek gauges |
 | `<Mouse>` knob blocks work (confirmed again after a fix, owner: "knobs work", 2026-11-11): SPAD sent our knob events (`KOHLSMAN_INC`/`_DEC`, `GYRO_DRIFT_...`, `HEADING_BUG_DEC`, `VOR1_OBI_...`, `FLAPS_INCR`/`_DECR`) to the sim, logged as `TransmitClientEvent` and `ClientEvent SIMCONNECT:...` | SPAD log, FIP test (2026-11-11) |
+| How SPAD.neXt maps `<Mouse>` blocks to the FIP knobs: only `Click Event` is used, every other attribute (cursor type, `Repeat`, ...) is ignored, so the **order** decides. `Mouse[0]` = right knob, `Mouse[1]` = left knob; in each, `Area[0]` = anticlockwise, `Area[1]` = clockwise. Our export already writes them in that order (right knob first, the DownArrow/DEC area first). A knob can't send an event several times per click (no `Repeat`) | A user in the gauges section of the SPAD.neXt Discord, via the owner (2026-11-16); issue #3 on the SPAD gauges repo |
+| SPAD.neXt can write a debug picture of a FIP for every frame and every element stage, and show each element's visibility and values, once SPAD gives the gauge author the "GaugeDesigner" flag (ask in a SPAD.neXt ticket; for open-source gauges or gauges with your author tag) | A user in the gauges section of the SPAD.neXt Discord, via the owner (2026-11-16) |
 | `GEAR_UP`/`GEAR_DOWN` were sent too (our S-button `Button` lines on a gear gauge, so S buttons as `Button` lines seem to work) | SPAD log (2026-11-11), not yet confirmed by the owner |
 | Which `<Mouse>` block (or area) SPAD gives to which knob | **Not known yet** (test kit, below) |
 | In a profile, a button setting is: control (`BoundTo`) > `EventDefinition Trigger="..."` (e.g. `PRESS`, `TUNER_CLOCKWISE`, `TUNER_COUNTERCLOCKWISE`) > actions such as sending a sim event (`EventActionControl`) or changing a value by a step (`EventActionChangeValue ... ValueOperation="Increment"`). Sim names carry a prefix: `SIMCONNECT:KOHLSMAN SETTING HG`, `MSFS:AS1000_...` | Owner's profile |
@@ -114,6 +116,16 @@ The FSS 727's EPR set knobs (tooltips "EPR_Knob_1/2/3") are infinite knobs that 
 read 0.5 with the counter showing "200" (EPR 2.00): bug = (EPR - 1) / 2, so EPR bug = 1 + 2 x value (one reading;
 check another setting). Source: the aircraft's openly readable model behavior file (Pilot_center_panel.xml), read
 only, plus a sim reading. Writing an L: value through SimConnect (SetDataOnSimObject) works in MSFS 2024, and the plane counts each written change as one click, whatever its size: 10 separate +-1 writes moved the bug 10 steps, one +9 write moved it one (2026-11-12). FIPinator Live's knobs can now do this (`"set"` controls).
+
+## FSS 727-200F: course and heading knobs (2026-11-15)
+
+The captain's course knob is an infinite knob that adds or subtracts 1 per click to `L:FSS_B727_EHSI_CRS_KNOB_1`
+(push: `L:FSS_B727_EHSI_CRS_KNOB_1_PUSH`); the heading knob does the same with `L:FSS_B727_EHSI_HDG_KNOB` (push
+`..._HDG_KNOB_PUSH`). Same pattern as the EPR and DH knobs. Source: the aircraft's openly readable model behavior
+file (Captain_panel.xml), read only. Seen on the owner's FIP in SPAD.neXt: our 727 Course/ILS gauge's knobs send
+`VOR1_OBI_INC`/`_DEC` and SPAD's log shows them sent and accepted, but the course in the FSS 727 didn't follow
+(owner, 2026-11-15). SPAD.neXt's public gauge schema only gives a knob's `<Click>` an `Event` name (no script),
+so whether a SPAD gauge knob can change an L: value is unknown (untested).
 
 ## FSS 727-200F: radio altimeter (2026-11-12)
 

@@ -86,9 +86,14 @@ Checked by the owner in SPAD.neXt with MSFS 2024, and in SPAD's log (read only):
   (nose up is negative). Bank direction is right (sim's positive bank = left; checked 2026-11-11). SPAD slides a
   positive `Shift` `Scale Y` upward, so horizons get a negated `Scale Y` (seen on a FIP, 2026-11-11).
 
-Still to check on a FIP: which `<Mouse>` block SPAD gives to which knob on a gauge with two different knobs
-(heading indicator: right knob = gyro, left = heading bug; swap the order in `Export` if they're the wrong way
-round), S buttons on our own gauges (`Button` lines; only the template gauges use them), and growing arcs.
+Which `<Mouse>` block goes to which knob is settled (a user in the gauges section of the SPAD.neXt Discord, 2026-11-16; issue #3 on the SPAD gauges repo): SPAD only reads each
+area's `Click Event` and ignores every other attribute, so the order decides: `Mouse[0]` = right knob,
+`Mouse[1]` = left knob, and in each `Area[0]` = anticlockwise, `Area[1]` = clockwise. That's the order `Export`
+writes. `Repeat` is ignored too, so a knob that sends 10 steps in Live sends 1 per click in SPAD.
+
+Still to check on a FIP: S buttons on our own gauges (`Button` lines; only the template gauges use them), and
+growing arcs. SPAD's render debugging (a picture per frame and per element stage) needs the "GaugeDesigner"
+flag, which SPAD gives on request through a ticket.
 
 What we've learned about SPAD and the sim, with sources, is in [sim-interface-notes.md](sim-interface-notes.md).
 

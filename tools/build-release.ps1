@@ -31,8 +31,9 @@ if ($LASTEXITCODE) { throw "Tests failed: not building installers." }
 if (Test-Path $release) { Remove-Item $release -Recurse -Force }
 # FIPinator 3000 is built too when its source is here (the FIPinator Live repo alone has only Live).
 $has3000 = Test-Path (Join-Path $root "src\Fipinator.GaugeMaker")
+$hasLive = Test-Path (Join-Path $root "src\Fipinator.App")   # the FIPinator 3000 repo alone has no Live
 $apps = [System.Collections.Generic.List[object]]::new()
-$apps.Add(@("src\Fipinator.App", "FIPinatorLive"))
+if ($hasLive) { $apps.Add(@("src\Fipinator.App", "FIPinatorLive")) }
 if ($has3000) { $apps.Add(@("src\Fipinator.GaugeMaker", "FIPinator3000")) }
 foreach ($p in $apps) {
     $dir = Join-Path $release $p[1]
@@ -58,7 +59,9 @@ FIPinator is not affiliated with Microsoft, Logitech, PMDG or SPAD.neXt.
 # 4. The installers.
 New-Item -ItemType Directory -Force $out | Out-Null
 # 3000 first: Live's installer carries 3000's installer for its "Also install FIPinator 3000" tick box.
-$setups = if ($has3000 -and (Test-Path "installer\FIPinator3000.iss")) { @("installer\FIPinator3000.iss", "installer\FIPinatorLive.iss") } else { @("installer\FIPinatorLive.iss") }
+$setups = @()
+if ($has3000 -and (Test-Path "installer\FIPinator3000.iss")) { $setups += "installer\FIPinator3000.iss" }
+if ($hasLive -and (Test-Path "installer\FIPinatorLive.iss")) { $setups += "installer\FIPinatorLive.iss" }
 foreach ($iss in $setups) {
     & $iscc "/DAppVersion=$Version" "/Q" $iss
     if ($LASTEXITCODE) { throw "Inno Setup failed on $iss." }
