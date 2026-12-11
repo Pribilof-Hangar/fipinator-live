@@ -102,6 +102,14 @@ TEST KIT". Each shows the baro setting (should move with the RIGHT knob; S1 = up
 Result: not needed in the end. A real flight showed `<Mouse>` blocks (method A) work on every gauge; the
 test gauges can be deleted from that folder. Which block is which knob on a two-knob gauge is still to check.
 
+## Text values: next GPS waypoint name (2026-12-11)
+
+- `GPS WP NEXT ID` is the next waypoint's name as text (MSFS SDK simulation variables, GPS section). FIPinator
+  Live reads text values as SimConnect STRING32 (no unit) on their own data definition; gauges mark them with
+  `"unit": "text"`.
+- Used on the DC-6 DME/GPS gauge. **Not yet checked in the sim:** whether the PMDG DC-6's GPS fills it in (its
+  `GPS WP DISTANCE` and `GPS WP ETE` already work on that gauge, so it likely does).
+
 ## PMDG DC-6: cylinder head temperature (2026-11-12)
 
 `L:dc6_347_obj` to `L:dc6_350_obj` (CHT engines 1-4) are the needle's place on the dial, 0-350, over a dial that

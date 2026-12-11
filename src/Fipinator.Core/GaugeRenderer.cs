@@ -50,8 +50,13 @@ public sealed class GaugeRenderer : IDisposable
 
     public GaugeDefinition Gauge => _gauge;
 
-    public SKBitmap Render(IReadOnlyDictionary<string, double>? values = null)
+    /// <summary>
+    /// Draws the gauge. <paramref name="texts"/> holds live text values (unit "text", like a waypoint name); a text
+    /// value not in it shows the gauge's sample text.
+    /// </summary>
+    public SKBitmap Render(IReadOnlyDictionary<string, double>? values = null, IReadOnlyDictionary<string, string>? texts = null)
     {
+        _texts = texts;
         var bitmap = new SKBitmap(new SKImageInfo(_gauge.Canvas.Width, _gauge.Canvas.Height, SKColorType.Rgba8888, SKAlphaType.Premul));
         using var canvas = new SKCanvas(bitmap);
         canvas.Clear(Color(_gauge.Canvas.Background));
@@ -95,6 +100,11 @@ public sealed class GaugeRenderer : IDisposable
     }
 
     private readonly Dictionary<string, ValueExpression?> _formulas = [];
+    private IReadOnlyDictionary<string, string>? _texts; // live text values for the picture being drawn
+
+    /// <summary>The text to show for a text value: live if given, else the gauge's sample text.</summary>
+    private string TextOf(string name, ValueSpec spec) =>
+        _texts is not null && _texts.TryGetValue(name, out var live) ? live : spec.Text ?? "";
 
     private void DrawLayer(SKCanvas canvas, Layer layer, IReadOnlyDictionary<string, double>? values)
     {
@@ -218,9 +228,9 @@ public sealed class GaugeRenderer : IDisposable
                     "right" => SKTextAlign.Right,
                     _ => SKTextAlign.Center,
                 };
-                var shown = tx.Value is { } valueName
-                    ? ValueOf(valueName, values).ToString(tx.Format, CultureInfo.InvariantCulture)
-                    : tx.Text;
+                var shown = tx.Value is not { } valueName ? tx.Text
+                    : _gauge.Values.TryGetValue(valueName, out var spec) && spec.IsText ? TextOf(valueName, spec)
+                    : ValueOf(valueName, values).ToString(tx.Format, CultureInfo.InvariantCulture);
                 canvas.DrawText(shown, tx.X, tx.Y, align, font, Fill(tx.Color));
                 break;
             }

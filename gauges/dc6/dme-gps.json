@@ -3,7 +3,7 @@
   "name": "DME 2 + GPS distance",
   "author": "FIPinator 3000",
   "license": "FREE and open source (AGPL-3.0): free to use, change, share and fork.",
-  "description": "Digital readout: DME 2 distance (nautical miles), NAV 2 frequency, magnetic bearing to the NAV 2 station, and time to the station at the current groundspeed, GPS distance and time to the next waypoint, and GPS groundspeed. Shows dashes when there's no DME signal, no VOR signal (bearing only: with no VOR the sim reports radial 0), groundspeed under 30 kt (time only), or no active GPS waypoint. DME 1 belongs with the ILS on NAV 1.",
+  "description": "Digital readout: DME 2 distance (nautical miles), NAV 2 frequency, magnetic bearing to the NAV 2 station, and time to the station at the current groundspeed, GPS distance, name and time to the next waypoint, and GPS groundspeed. Shows dashes when there's no DME signal, no VOR signal (bearing only: with no VOR the sim reports radial 0), groundspeed under 30 kt (time only), or no active GPS waypoint. DME 1 belongs with the ILS on NAV 1.",
   "canvas": { "width": 320, "height": 240, "background": "#2B2F31" },
   "center": [160, 120],
   "font": "../../assets/fonts/BarlowCondensed-Medium.ttf",
@@ -17,6 +17,7 @@
     "gps_ete": { "sim": "GPS WP ETE", "unit": "seconds", "default": 642 },
     "gps_active": { "sim": "GPS IS ACTIVE WAY POINT", "unit": "bool", "default": 1 },
     "gps_gs": { "sim": "GPS GROUND SPEED", "unit": "knots", "default": 214 },
+    "gps_next": { "sim": "GPS WP NEXT ID", "unit": "text", "text": "ULGUZ" },
 
     "gps_minutes": { "expr": "gps_ete / 60" },
     "brg_to": { "expr": "wrap360(nav2_radial + 180.5 - (nav2_radial + 180.5) % 1)" },
@@ -78,6 +79,7 @@
     { "type": "text", "value": "gps_gs", "format": "0", "x": 248, "y": 218, "size": 16, "color": "#6CC0E8", "align": "right" },
     { "type": "group", "moveX": { "value": "gps_on_shift", "scale": "px" }, "layers": [
       { "type": "text", "value": "gps_dist", "format": "0.0", "x": 270, "y": 198, "size": 52, "color": "#7FD7FF", "align": "right" },
+      { "type": "text", "value": "gps_next", "x": 50, "y": 190, "size": 30, "color": "#7FD7FF", "align": "left" },
       { "type": "text", "value": "gps_minutes", "format": "0", "x": 126, "y": 218, "size": 16, "color": "#6CC0E8", "align": "right" }
     ] },
     { "type": "group", "moveX": { "value": "gps_off_shift", "scale": "px" }, "layers": [

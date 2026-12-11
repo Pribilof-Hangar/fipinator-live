@@ -216,6 +216,18 @@ public sealed record ValueSpec
     public double Default { get; init; }
 
     /// <summary>
+    /// For a sim value with unit "text" (a name, like the next GPS waypoint "GPS WP NEXT ID"): the sample text shown
+    /// in previews and in FIPinator 3000. Live shows the sim's text instead (blank until the sim sends it).
+    /// </summary>
+    public string? Text { get; init; }
+
+    /// <summary>The unit that marks a value as text from the sim instead of a number.</summary>
+    public const string TextUnit = "text";
+
+    /// <summary>True for text from the sim (unit "text"); a text layer shows it as it is, without a number format.</summary>
+    public bool IsText => string.Equals(Unit?.Trim(), TextUnit, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// Worked out from other values instead of read from the sim, for example
     /// <c>"wrap360(vor1_radial + 180 - heading)"</c>. See <see cref="ValueExpression"/>.
     /// </summary>

@@ -198,6 +198,7 @@ public sealed class PanelRunner(PanelSettings settings, string settingsFolder)
             var onScreen = new byte[FipImage.BufferSize]; // the last picture this FIP took, to skip sending the same one again
             var onScreenKnown = false;
             var values = new Dictionary<string, double>();
+            var texts = new Dictionary<string, string>(); // text values (a waypoint name), blank until the sim sends them
             FipDevice? device = null;
             double[]? lastShown = null;
             var lastNoSim = false;
@@ -351,11 +352,14 @@ public sealed class PanelRunner(PanelSettings settings, string settingsFolder)
                 // Latest values; with no sim data, instruments rest at zero (flags show, needles park).
                 var latest = sim.GetValues();
                 var noSim = sim.State != SimState.Connected;
+                var latestTexts = sim.GetTexts();
                 var now = new double[simValues.Count];
                 for (var i = 0; i < simValues.Count; i++)
                 {
                     now[i] = !noSim && latest[indexes[i]] is { } v ? v : 0;
                     values[simValues[i].Name] = now[i];
+                    if (SimConnection.IsText(new SimVariable(simValues[i].Sim, simValues[i].Unit)))
+                        texts[simValues[i].Name] = noSim ? "" : latestTexts[indexes[i]] ?? "";
                 }
 
                 var testing = TestRunning || Highlighted(serial);
@@ -389,7 +393,7 @@ public sealed class PanelRunner(PanelSettings settings, string settingsFolder)
                 var tooSoon = sinceSend.IsRunning && sinceSend.Elapsed.TotalMilliseconds < MinMsBetweenSends;
                 if (!tooSoon && (redraw || banner != bannerShown || noSim != lastNoSim || lastShown is null || Changed(lastShown, now)))
                 {
-                    using (var bitmap = renderer.Render(values))
+                    using (var bitmap = renderer.Render(values, texts))
                     {
                         if (noSim) DrawNoSimBanner(bitmap);
                         if (layoutBanner) DrawPageBanner(bitmap, layout + 1, layoutCount, _layoutNames[layout]);

@@ -57,6 +57,14 @@ Each value has a name you choose, and says where it comes from in the sim.
 - `unit`: the SimConnect unit.
 - `default`: used when no sim data has arrived yet, and in previews.
 
+**Text from the sim** (a name, not a number): use `"unit": "text"` and give a sample `text` for previews.
+A `text` layer with this `value` shows the text as it is (no `format`). FIPinator Live shows the sim's text
+(blank until it arrives, and while the sim isn't connected). The SPAD.neXt copy leaves these parts out.
+
+```json
+"gps_next": { "sim": "GPS WP NEXT ID", "unit": "text", "text": "ULGUZ" }
+```
+
 A value can also be worked out from other values with `expr` instead of `sim`:
 
 ```json
@@ -137,7 +145,8 @@ A colored band, for example a green operating range.
 
 ### `text`
 `text`*, `x`*, `y`*, `size`*, `color`, `align`: `"center"` (default), `"left"`, `"right"`.
-Or show a live value instead of fixed text: `value` plus `format` (for example `"0.00"`).
+Or show a live value instead of fixed text: `value` plus `format` (for example `"0.00"`). A text value
+(`"unit": "text"`, see Values) is shown as it is.
 `italic: true` slants the text (a maker's signature on a dial). Colours may carry transparency
 as `#AARRGGBB`, for example `#D9EFE6CF` for 85% opaque cream.
 

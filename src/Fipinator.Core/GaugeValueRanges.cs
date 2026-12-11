@@ -46,6 +46,7 @@ public static class GaugeValueRanges
         foreach (var (name, spec) in gauge.Values.OrderBy(v => v.Key, StringComparer.Ordinal))
         {
             if (spec.Expr is not null) continue; // worked out from other values
+            if (spec.IsText) continue;           // text from the sim (a name): no slider
 
             var unit = spec.Unit?.Trim().ToLowerInvariant() ?? "";
             if (unit == "bool")

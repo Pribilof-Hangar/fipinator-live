@@ -32,11 +32,14 @@ public sealed unsafe class SimConnection : IDisposable
     private const int S_OK = 0;
     private const uint RecvException = 1, RecvOpen = 2, RecvQuit = 3, RecvSimObjectData = 8, RecvClientData = 16;
     private const uint ExceptionNameUnrecognized = 7;
-    private const uint DataTypeFloat64 = 4;
+    private const uint DataTypeFloat64 = 4, DataTypeString32 = 6;
+    private const int TextSize = 32; // bytes per text value (STRING32: a waypoint or station name fits easily)
     private const uint PeriodSimFrame = 3;
     private const uint RequestFlagChanged = 1;
     private const uint UserAircraft = 0;
     private const uint DefinitionId = 1, RequestId = 1;
+    // Text values (unit "text", like "GPS WP NEXT ID"): their own definition and request, read as STRING32.
+    private const uint TextDefinitionId = 3, TextRequestId = 3;
     // The PMDG 737 data block (client data): its own ID, definition and request.
     private const uint PmdgClientDataId = 1, PmdgDefinitionId = 2, PmdgRequestId = 2;
     private const uint ClientDataPeriodOnSet = 3, ClientDataFlagChanged = 1;
@@ -48,6 +51,8 @@ public sealed unsafe class SimConnection : IDisposable
     private readonly bool[] _received;
     private readonly int[] _simIndexes;  // positions in _variables of the plain sim values, in request order
     private readonly int[] _pmdgIndexes; // positions in _variables of PMDG data block fields
+    private readonly int[] _textIndexes; // positions in _variables of text values (unit "text")
+    private readonly string?[] _texts;   // their latest text; their number in _values counts the changes
     private readonly Lock _lock = new();
     private readonly CancellationTokenSource _stop = new();
     private Thread? _thread;
@@ -81,7 +86,9 @@ public sealed unsafe class SimConnection : IDisposable
         _appName = appName;
         _values = new double[_variables.Length];
         _received = new bool[_variables.Length];
-        _simIndexes = [.. Enumerable.Range(0, _variables.Length).Where(i => !PmdgNg3.IsPmdg(_variables[i].Name))];
+        _texts = new string?[_variables.Length];
+        _textIndexes = [.. Enumerable.Range(0, _variables.Length).Where(i => !PmdgNg3.IsPmdg(_variables[i].Name) && IsText(_variables[i]))];
+        _simIndexes = [.. Enumerable.Range(0, _variables.Length).Where(i => !PmdgNg3.IsPmdg(_variables[i].Name) && !IsText(_variables[i]))];
         _pmdgIndexes = [.. Enumerable.Range(0, _variables.Length).Where(i => PmdgNg3.IsPmdg(_variables[i].Name))];
     }
 
@@ -161,6 +168,19 @@ public sealed unsafe class SimConnection : IDisposable
         lock (_lock)
             return [.. _values.Select((v, i) => _received[i] ? v : (double?)null)];
     }
+
+    /// <summary>
+    /// Latest text of each text value (unit "text"), in the order given; null for numbers and for text not received
+    /// yet. <see cref="GetValues"/> gives a text value a number that changes whenever its text does.
+    /// </summary>
+    public string?[] GetTexts()
+    {
+        lock (_lock)
+            return [.. _texts];
+    }
+
+    /// <summary>True for a value read as text (unit "text"), like a waypoint name.</summary>
+    public static bool IsText(SimVariable variable) => string.Equals(variable.Unit.Trim(), "text", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Where SimConnect.dll is. For now FIPinator uses the copy in the MSFS SDK on this PC, found
@@ -289,6 +309,17 @@ public sealed unsafe class SimConnection : IDisposable
             if (_simIndexes.Length > 0)
                 Check(_requestDataOnSimObject(handle, RequestId, DefinitionId, UserAircraft, PeriodSimFrame, RequestFlagChanged, 0, 0, 0), "RequestDataOnSimObject");
 
+            // Text values: a text has no unit, so SimConnect gets none (null).
+            foreach (var variable in _textIndexes.Select(i => _variables[i]))
+            {
+                fixed (byte* datum = Ascii(variable.Name))
+                    Check(_addToDataDefinition(handle, TextDefinitionId, datum, null, DataTypeString32, 0, uint.MaxValue), "AddToDataDefinition");
+                uint sendId;
+                if (_getLastSentPacketId(handle, &sendId) == S_OK) sendIds[sendId] = variable;
+            }
+            if (_textIndexes.Length > 0)
+                Check(_requestDataOnSimObject(handle, TextRequestId, TextDefinitionId, UserAircraft, PeriodSimFrame, RequestFlagChanged, 0, 0, 0), "RequestDataOnSimObject");
+
             // PMDG 737 fields: ask for PMDG's whole data block; it arrives whenever PMDG updates it (only while the
             // PMDG is loaded with data sharing switched on in its options file).
             PmdgDataReceived = false;
@@ -411,6 +442,26 @@ public sealed unsafe class SimConnection : IDisposable
                 Warning?.Invoke(exception == ExceptionNameUnrecognized
                     ? $"The sim doesn't recognize the name{what}. Check the spelling in the gauge file."
                     : $"The sim reported problem {exception}{what}.");
+                break;
+
+            case RecvSimObjectData when size >= 40 && *(uint*)(data + 12) == TextRequestId:
+                var textCount = *(uint*)(data + 36);
+                if (textCount != _textIndexes.Length || size < 40 + textCount * TextSize) break;
+                lock (_lock)
+                {
+                    for (var i = 0; i < textCount; i++)
+                    {
+                        var bytes = new ReadOnlySpan<byte>(data + 40 + i * TextSize, TextSize);
+                        var end = bytes.IndexOf((byte)0);
+                        var text = Encoding.ASCII.GetString(end < 0 ? bytes : bytes[..end]).Trim();
+                        var at = _textIndexes[i];
+                        if (_received[at] && _texts[at] == text) continue;
+                        _texts[at] = text;
+                        _values[at] += 1; // a new number for each new text, so the FIP redraws
+                        _received[at] = true;
+                    }
+                    Version++;
+                }
                 break;
 
             case RecvSimObjectData when size >= 40:

@@ -299,8 +299,10 @@ static int Watch(string gaugePath, string[] options)
     {
         if (sim.State == SimState.Failed) return 2;
         var latest = sim.GetValues();
+        var texts = sim.GetTexts();
         var line = string.Join("   ", names.Select((n, i) =>
-            $"{n.Name} = {(latest[i] is { } v ? v.ToString("0.0", CultureInfo.InvariantCulture) : "(none yet)")} {n.Unit}"));
+            texts[i] is { } t ? $"{n.Name} = \"{t}\""
+            : $"{n.Name} = {(latest[i] is { } v ? v.ToString("0.0", CultureInfo.InvariantCulture) : "(none yet)")} {n.Unit}"));
         if (line != lastLine && sim.State == SimState.Connected) Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {clock.Elapsed.TotalSeconds,8:0.00}s  {line}");
         lastLine = line;
     }

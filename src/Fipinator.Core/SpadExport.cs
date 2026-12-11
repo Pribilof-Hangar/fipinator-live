@@ -43,6 +43,8 @@ public static class SpadExport
         {
             switch (layer)
             {
+                case TextLayer { Value: { } tv } when gauge.Values.TryGetValue(tv, out var ts) && ts.IsText:
+                    break; // text from the sim (a waypoint name): left out of the SPAD copy, see Export
                 case TextLayer { Value: not null } t:
                     moving++;
                     if (ValueRpn(gauge, t.Value) is null) problems.Add($"a number display with a formula the export can't translate ('{t.Value}')");
@@ -227,6 +229,9 @@ public static class SpadExport
         // Fonts are found relative to the gauge file: keep the path absolute for the copies we draw.
         if (json["font"]?.GetValue<string>() is { } font && !Path.IsPathRooted(font))
             json["font"] = Path.GetFullPath(Path.Combine(baseDir, font));
+        // Text from the sim (a waypoint name) has no SPAD number display to become: drop those parts here.
+        var droppedText = DropTextValues(gauge, json["layers"]?.AsArray());
+        if (droppedText) gauge = GaugeDefinition.Parse(json.ToJsonString());
 
         // SPAD.neXt keeps each shared gauge as one file (a .zip), so the parts are made in a scratch
         // folder and packed into "<parent>\FIPinator - <name>.zip".
@@ -405,6 +410,7 @@ public static class SpadExport
         if (slower) leftOut.Add("the faster knob steps (one step per click in SPAD.neXt)");
         if (gauge.Modes.Count > 0) leftOut.Add("knob modes (S buttons choosing what the knobs set)");
         if (gauge.ButtonLights.Count > 0) leftOut.Add("button lights");
+        if (droppedText) leftOut.Add("text from the sim (like the GPS waypoint name)");
 
         using (var preview = new GaugeRenderer(GaugeDefinition.Parse(json.ToJsonString()), baseDir))
             File.WriteAllBytes(Path.Combine(art, "preview.png"), preview.RenderPng());
@@ -1541,6 +1547,25 @@ new XElement("Shift",
             return (zoom * inner.Zoom, ox + zoom * inner.X, oy + zoom * inner.Y);
         }
         return null;
+    }
+
+    /// <summary>Removes text layers that show text from the sim (unit "text"), in groups too. True if any went.</summary>
+    private static bool DropTextValues(GaugeDefinition gauge, JsonArray? layers)
+    {
+        if (layers is null) return false;
+        var dropped = false;
+        for (var i = layers.Count - 1; i >= 0; i--)
+        {
+            if (layers[i] is not JsonObject layer) continue;
+            if (layer["type"]?.GetValue<string>() == "text" && layer["value"]?.GetValue<string>() is { } name
+                && gauge.Values.TryGetValue(name, out var spec) && spec.IsText)
+            {
+                layers.RemoveAt(i);
+                dropped = true;
+            }
+            else if (layer["layers"] is JsonArray inner && DropTextValues(gauge, inner)) dropped = true;
+        }
+        return dropped;
     }
 
     private static IEnumerable<Layer> Flatten(IEnumerable<Layer> layers)
