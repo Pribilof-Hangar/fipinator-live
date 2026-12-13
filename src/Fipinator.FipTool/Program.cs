@@ -300,8 +300,13 @@ static int Watch(string gaugePath, string[] options)
         if (sim.State == SimState.Failed) return 2;
         var latest = sim.GetValues();
         var texts = sim.GetTexts();
+        // A custom waypoint ("ATC."): show the name Live would look up in the flight plan file, when the probe also
+        // reads GPS WP NEXT LAT and LON.
+        double? At(string simName) => names.Select((n, i) => (n, i)).FirstOrDefault(x => x.n.Sim == simName) is var hit && hit.n.Sim is not null ? latest[hit.i] : null;
+        string PlanName(string t) => FlightPlanNames.NeedsLookup(t) && At("GPS WP NEXT LAT") is { } la && At("GPS WP NEXT LON") is { } lo
+            ? $" (flight plan: \"{FlightPlanNames.Resolve(t, la, lo)}\")" : "";
         var line = string.Join("   ", names.Select((n, i) =>
-            texts[i] is { } t ? $"{n.Name} = \"{t}\""
+            texts[i] is { } t ? $"{n.Name} = \"{t}\"{PlanName(t)}"
             : $"{n.Name} = {(latest[i] is { } v ? v.ToString("0.0", CultureInfo.InvariantCulture) : "(none yet)")} {n.Unit}"));
         if (line != lastLine && sim.State == SimState.Connected) Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {clock.Elapsed.TotalSeconds,8:0.00}s  {line}");
         lastLine = line;

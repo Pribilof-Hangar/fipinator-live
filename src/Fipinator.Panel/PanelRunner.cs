@@ -111,6 +111,16 @@ public sealed class PanelRunner(PanelSettings settings, string settingsFolder)
             .Select(v => new SimVariable(v.Sim, v.Unit))
             .Distinct(new VariableComparer())
             .ToList();
+        // The sim names custom waypoints "ATC.": Live looks the real name up in the flight plan file by the
+        // waypoint's position (FlightPlanNames), so a gauge showing GPS WP NEXT ID also gets that position.
+        (_nextLatIndex, _nextLonIndex) = (-1, -1);
+        if (variables.Any(v => SimConnection.IsText(v) && string.Equals(v.Name, NextWaypointName, StringComparison.OrdinalIgnoreCase)))
+        {
+            _nextLatIndex = variables.Count;
+            variables.Add(new SimVariable("GPS WP NEXT LAT", "degrees"));
+            _nextLonIndex = variables.Count;
+            variables.Add(new SimVariable("GPS WP NEXT LON", "degrees"));
+        }
 
         using var directOutput = new DirectOutput();
         _directOutput = directOutput;
@@ -359,7 +369,14 @@ public sealed class PanelRunner(PanelSettings settings, string settingsFolder)
                     now[i] = !noSim && latest[indexes[i]] is { } v ? v : 0;
                     values[simValues[i].Name] = now[i];
                     if (SimConnection.IsText(new SimVariable(simValues[i].Sim, simValues[i].Unit)))
-                        texts[simValues[i].Name] = noSim ? "" : latestTexts[indexes[i]] ?? "";
+                    {
+                        var text = noSim ? "" : latestTexts[indexes[i]] ?? "";
+                        if (!noSim && _nextLatIndex >= 0 && FlightPlanNames.NeedsLookup(text)
+                            && string.Equals(simValues[i].Sim, NextWaypointName, StringComparison.OrdinalIgnoreCase))
+                            text = latest[_nextLatIndex] is { } lat && latest[_nextLonIndex] is { } lon ? FlightPlanNames.Resolve(text, lat, lon) : "";
+                        if (text != (texts.TryGetValue(simValues[i].Name, out var shownText) ? shownText : null)) redraw = true;
+                        texts[simValues[i].Name] = text;
+                    }
                 }
 
                 var testing = TestRunning || Highlighted(serial);
@@ -582,6 +599,12 @@ public sealed class PanelRunner(PanelSettings settings, string settingsFolder)
 
     /// <summary>Per FIP: sends under 1 s since the last summary (count, total time).</summary>
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (int Count, double TotalMs)> _sendStats = new();
+
+    /// <summary>The sim's name for the next GPS waypoint (custom points come through as "ATC.").</summary>
+    private const string NextWaypointName = "GPS WP NEXT ID";
+
+    /// <summary>Where GPS WP NEXT LAT and LON are in the sim values (-1: no gauge shows the next waypoint's name).</summary>
+    private int _nextLatIndex = -1, _nextLonIndex = -1;
 
     internal static bool Changed(double[] before, double[] now)
     {

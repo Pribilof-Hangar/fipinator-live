@@ -107,8 +107,14 @@ test gauges can be deleted from that folder. Which block is which knob on a two-
 - `GPS WP NEXT ID` is the next waypoint's name as text (MSFS SDK simulation variables, GPS section). FIPinator
   Live reads text values as SimConnect STRING32 (no unit) on their own data definition; gauges mark them with
   `"unit": "text"`.
-- Used on the DC-6 DME/GPS gauge. **Not yet checked in the sim:** whether the PMDG DC-6's GPS fills it in (its
-  `GPS WP DISTANCE` and `GPS WP ETE` already work on that gauge, so it likely does).
+- Used on the DC-6 DME/GPS gauge. Checked in the sim 2026-12-12 (PMDG DC-6, PACD to PSTG): real fixes and
+  airports come through by name (`GPS WP PREV ID` = "PACD"), but a **custom point** (a flight plan point that is
+  only a position, like a Tundra route point) comes through as **"ATC."**. `GPS WP NEXT LAT/LON` still give its
+  position. The plan file the sim wrote (`MISSIONS\Custom\CustomFlight\CUSTOMFLIGHT.PLN`, newest of the Store
+  and Steam copies) has the real name, so Live looks it up there by position (within 2 nm; `FlightPlanNames`).
+  Confirmed: "ATC." at N56°30' W169°26' resolved to LIJFY. A plan changed later in the EFB isn't in that file.
+- `GPS APPROACH WP ID` is not a name the sim recognizes; one unknown name stops every text value on that
+  connection, so check new text names with `fipinator-fip watch` first.
 
 ## PMDG DC-6: cylinder head temperature (2026-11-12)
 
